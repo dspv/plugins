@@ -2,9 +2,14 @@ import {
   DetailsViewDefaultHeaderActions,
   registerDetailsViewHeaderActionsProcessor,
 } from '@kinvolk/headlamp-plugin/lib';
+import {
+  ActionButton,
+  EditorDialog,
+} from '@kinvolk/headlamp-plugin/lib/CommonComponents';
 import { KubeObject } from '@kinvolk/headlamp-plugin/lib/lib/k8s/KubeObject';
 import { HeaderAction } from '@kinvolk/headlamp-plugin/lib/redux/actionButtonsSlice';
 import { Chip, Tooltip } from '@mui/material';
+import { useState } from 'react';
 
 const FLUX_OWNERSHIP_LABELS = [
   'kustomize.toolkit.fluxcd.io/name',
@@ -28,6 +33,35 @@ function isManagedByFlux(resource: KubeObject | null): boolean {
 }
 
 const FLUX_MANAGED_ACTION_ID = 'flux-managed-indicator';
+const FLUX_VIEW_YAML_ACTION_ID = 'flux-view-yaml';
+
+function ViewYAMLButton({ item }: { item: KubeObject }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <ActionButton
+        description="View YAML"
+        icon="mdi:eye"
+        onClick={() => setOpen(true)}
+      />
+      <EditorDialog
+        item={item.jsonData}
+        open={open}
+        onClose={() => setOpen(false)}
+        onSave={null}
+        allowToHideManagedFields
+        PaperProps={{
+          sx: {
+            height: '90vh',
+            // Hide the "Upload File/URL" button in view-only mode.
+            '& .MuiFormGroup-row > .MuiButton-root': { display: 'none' },
+          },
+        }}
+      />
+    </>
+  );
+}
 
 export function registerFluxHeaderActionsProcessor() {
   registerDetailsViewHeaderActionsProcessor((resource, headerActions: HeaderAction[]) => {
@@ -50,6 +84,11 @@ export function registerFluxHeaderActionsProcessor() {
 
     const filtered = headerActions.filter(action => !mutatingActions.has(action.id));
 
+    const viewAction: HeaderAction = {
+      id: FLUX_VIEW_YAML_ACTION_ID,
+      action: ViewYAMLButton,
+    };
+
     const indicator: HeaderAction = {
       id: FLUX_MANAGED_ACTION_ID,
       action: (
@@ -59,6 +98,6 @@ export function registerFluxHeaderActionsProcessor() {
       ),
     };
 
-    return [...filtered, indicator];
+    return [...filtered, viewAction, indicator];
   });
 }
